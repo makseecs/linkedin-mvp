@@ -2,9 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
-.input {
-  @apply border p-2 rounded w-full;
+/* Define a more professional color palette and typography */
+:root {
+  --primary-color: #0A66C2; /* LinkedIn Blue */
+  --secondary-color: #0073B1;
+  --accent-color: #F5F5F5; /* Light Gray for backgrounds */
+  --text-color: #1D2022;
+  --text-secondary-color: #606366;
+  --border-color: #E0E0E0;
+  --success-color: #28A745;
+  --error-color: #DC3545;
 }
+
+body {
+  @apply font-sans text-base text-var(--text-color) bg-var(--accent-color);
+  line-height: 1.6;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  @apply font-semibold text-var(--text-color);
+  margin-bottom: 0.5em;
+}
+
+a {
+  @apply text-var(--primary-color) hover:underline;
+}
+
+.input {
+  @apply border border-var(--border-color) p-3 rounded-md w-full focus:ring-2 focus:ring-var(--primary-color) focus:border-transparent transition-shadow;
+}
+
+.btn {
+  @apply px-5 py-2.5 rounded-md font-medium transition-colors duration-150 ease-in-out;
+}
+
 .btn-primary {
-  @apply bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700;
+  @apply bg-var(--primary-color) text-white btn hover:bg-var(--secondary-color);
+}
+
+.btn-secondary {
+  @apply bg-var(--accent-color) text-var(--primary-color) border border-var(--primary-color) btn hover:bg-gray-200;
+}
+
+.btn-danger {
+  @apply bg-var(--error-color) text-white btn hover:bg-red-700;
+}
+
+.card {
+  @apply bg-white rounded-lg shadow-md p-6 border border-var(--border-color);
+}
+
+/* Enhancements for a more polished look */
+.container {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+/* Add focus styles for accessibility */
+*:focus-visible {
+  @apply outline-none ring-2 ring-offset-2 ring-var(--primary-color);
 }
