@@ -98,7 +98,7 @@ export const logoutUser = (): void => {
 };
 
 export const getCurrentUserEmail = (): string | null => {
-  const token = getToken();
+  const token = getTokenInternal();
   if (!token) return null;
   try {
     const payload = JSON.parse(atob(token.split('.')[1])); // Decode JWT payload

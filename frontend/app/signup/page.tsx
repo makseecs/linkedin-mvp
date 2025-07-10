@@ -5,7 +5,8 @@ import { signIn, useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { BarLoader } from 'react-spinners'
-import { registerUser, UserCreate } from '../../services/api'; // Import registerUser
+import { registerUser } from '../../services/api'; // Import registerUser
+import { UserCreate } from '../../types'
 
 export default function SignupPage() {
   const router = useRouter()
