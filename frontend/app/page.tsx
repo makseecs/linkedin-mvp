@@ -5,7 +5,6 @@ import ProfileCard from "../components/ProfileCard"; // Adjusted path
 import { FileUploader } from "../components/FileUploader"; // Adjusted path
 import { useSession, signIn } from 'next-auth/react';
 import { BarLoader } from 'react-spinners';
-import '../styles/globals.css'; // Ensure global styles are imported
 // Define a more specific User type based on expected data from API
 interface UserProfile {
   id: string; // Assuming profiles have unique IDs

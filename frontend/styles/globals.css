@@ -15,21 +15,28 @@
 }
 
 body {
-  @apply font-sans text-base text-var(--text-color) bg-var(--accent-color);
+  font-family: theme('fontFamily.sans');
+  font-size: theme('fontSize.base');
+  color: var(--text-color);
+  background-color: var(--accent-color);
   line-height: 1.6;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  @apply font-semibold text-var(--text-color);
+  @apply font-semibold;
+  color: var(--text-color);
   margin-bottom: 0.5em;
 }
 
 a {
-  @apply text-var(--primary-color) hover:underline;
+  color: var(--primary-color);
+  @apply hover:underline;
 }
 
 .input {
-  @apply border border-var(--border-color) p-3 rounded-md w-full focus:ring-2 focus:ring-var(--primary-color) focus:border-transparent transition-shadow;
+  border: 1px solid var(--border-color);
+  @apply p-3 rounded-md w-full focus:ring-2 focus:border-transparent transition-shadow;
+  --tw-ring-color: var(--primary-color); /* For focus ring */
 }
 
 .btn {
@@ -37,19 +44,37 @@ a {
 }
 
 .btn-primary {
-  @apply bg-var(--primary-color) text-white btn hover:bg-var(--secondary-color);
+  background-color: var(--primary-color);
+  color: white;
+  @apply btn;
+}
+.btn-primary:hover {
+  background-color: var(--secondary-color);
 }
 
 .btn-secondary {
-  @apply bg-var(--accent-color) text-var(--primary-color) border border-var(--primary-color) btn hover:bg-gray-200;
+  background-color: var(--accent-color);
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+  @apply btn;
+}
+.btn-secondary:hover {
+  @apply bg-gray-200;
 }
 
 .btn-danger {
-  @apply bg-var(--error-color) text-white btn hover:bg-red-700;
+  background-color: var(--error-color);
+  color: white;
+  @apply btn;
+}
+.btn-danger:hover {
+  @apply bg-red-700;
 }
 
 .card {
-  @apply bg-white rounded-lg shadow-md p-6 border border-var(--border-color);
+  background-color: white;
+  border: 1px solid var(--border-color);
+  @apply rounded-lg shadow-md p-6;
 }
 
 /* Enhancements for a more polished look */
@@ -59,5 +84,6 @@ a {
 
 /* Add focus styles for accessibility */
 *:focus-visible {
-  @apply outline-none ring-2 ring-offset-2 ring-var(--primary-color);
+  @apply outline-none ring-2 ring-offset-2;
+  --tw-ring-color: var(--primary-color);
 }
