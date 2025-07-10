@@ -3,7 +3,7 @@ import '../styles/globals.css'
 import { Inter } from 'next/font/google'
 import { NextAuthProvider } from '../providers/auth'
 import { I18nProvider } from '../providers/i18n'
-import Navbar from '@/components/Navbar' // Import Navbar
+import Navbar from '../components/Navbar' // Import Navbar
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' }) // Add variable for Tailwind
 

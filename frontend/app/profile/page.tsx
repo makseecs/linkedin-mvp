@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useSession, signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import ProfileCard from '@/components/ProfileCard'
-import { FileUploader } from '@/components/FileUploader'
+import ProfileCard from '../../components/ProfileCard'
+import { FileUploader } from '../../components/FileUploader'
 import { BarLoader } from 'react-spinners'
 
 interface UserProfileData {
@@ -141,7 +141,7 @@ export default function ProfilePage() {
     )
   }
 
-  if (!session && status !== 'loading') {
+  if (status === 'unauthenticated') {
      return (
          <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] card">
             <p className="text-text-secondary mb-4 text-lg">Please sign in to manage your profile.</p>

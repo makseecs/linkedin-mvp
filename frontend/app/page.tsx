@@ -5,7 +5,7 @@ import ProfileCard from "../components/ProfileCard"; // Adjusted path
 import { FileUploader } from "../components/FileUploader"; // Adjusted path
 import { useSession, signIn } from 'next-auth/react';
 import { BarLoader } from 'react-spinners';
-
+import '../styles/globals.css'; // Ensure global styles are imported
 // Define a more specific User type based on expected data from API
 interface UserProfile {
   id: string; // Assuming profiles have unique IDs
@@ -49,7 +49,7 @@ export default function Home() {
 
   // Fetch current user's profile
   const fetchMyProfile = async () => {
-    if (!session?.user?.id) { // Assuming session.user.id exists, adjust if not
+    if (!session) { // Check if session exists
       setIsLoadingMyProfile(false);
       return;
     }
@@ -105,7 +105,7 @@ export default function Home() {
       setCurrentUserProfile(null);
       setAllProfiles([]);
     }
-  }, [status, session?.user?.id]);
+  }, [status, session]);
 
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
