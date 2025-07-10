@@ -101,13 +101,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         updatedProfile = await createUserProfile(profileData, token);
         return res.status(201).json(updatedProfile);
       } else { // PUT: Update existing profile
-        // For updateUserProfile, the backend's /users/{name} expects the 'name' in the URL.
-        // We should use the user's current, authenticated name (or ID if backend changes) for this.
-        // If name can be changed, this needs careful handling. Assuming 'userEmail' or a stable ID is preferred.
-        // The current Python backend users.py uses `name` from the path.
-        // If the name in profileData can differ from the path parameter, backend logic might need adjustment.
-        // For now, using the name from the profile data, assuming it's the key or will be updated.
-        updatedProfile = await updateUserProfile(profileData.name, profileData, token);
+        // For updateUserProfile, the first argument is the email for the path /users/{email}
+        // The user's email should be sourced from the session.
+        updatedProfile = await updateUserProfile(userEmail, profileData, token);
         return res.status(200).json(updatedProfile);
       }
     } else {

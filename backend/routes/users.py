@@ -38,9 +38,19 @@ class UserProfileCreate(BaseModel):
     role: str = "user" # Default role
 
 class UserProfileResponse(UserProfileCreate):
-    # This model can be used for responses, inheriting fields from UserProfileCreate
-    # and potentially adding others like last_updated etc.
-    pass
+    # This model is used for responses.
+    # Fields should be optional if they might not exist in the database yet,
+    # especially for users who have registered but not filled out their full profile.
+    name: Optional[str] = None
+    headline: Optional[str] = None
+    skills: Optional[List[str]] = None
+    experience: Optional[str] = None
+    summary: Optional[str] = None
+    # email, photoUrl, cvUrl, language, role are inherited from UserProfileCreate
+    # and their optionality/requirement should be consistent or explicitly overridden if needed.
+    # UserProfileCreate has email: EmailStr (required), photoUrl: str = "" (defaulted, so effectively optional in response if not set)
+    # cvUrl: str = "" (defaulted), language: str = "en" (defaulted), role: str = "user" (defaulted)
+    # So these are fine. The main issue was with name, headline, skills, experience, summary.
 
 
 @router.get("/", response_model=List[UserProfileResponse])
