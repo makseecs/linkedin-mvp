@@ -81,15 +81,8 @@ export const authOptions: AuthOptions = {
         // Assuming user.name might not be in the initial JWT from backend login
         if (user.accessToken && user.id && !token.name) {
           try {
-            // Temporarily set the token for getUserProfile to use (as it reads from localStorage)
-            // This is a bit of a hack for server-side context. Ideally, api.ts would allow passing token.
-            const originalToken = localStorage.getItem('authToken');
-            localStorage.setItem('authToken', user.accessToken as string);
-            
-            const userProfile: UserProfile = await getUserProfile(user.id as string); // Fetch by email/id
-            
-            if (originalToken) localStorage.setItem('authToken', originalToken);
-            else localStorage.removeItem('authToken');
+            // Pass the token directly to getUserProfile using tokenOverride
+            const userProfile: UserProfile = await getUserProfile(user.id as string, user.accessToken as string); // Fetch by email/id
 
             if (userProfile) {
               token.name = userProfile.name;
@@ -100,7 +93,7 @@ export const authOptions: AuthOptions = {
             console.error("Error fetching user profile for JWT:", e);
             // Keep basic token info even if profile fetch fails
           }
-        } else if (user) {
+        } else if (user?.name) { // Check if user.name exists
             token.name = user.name; // If name was in initial token
         }
       }
