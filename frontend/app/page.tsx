@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import ProfileCard from "../components/ProfileCard"; // Adjusted path
-import { FileUploader } from "../components/FileUploader"; // Adjusted path
+import ProfileCard from "../components/ProfileCard";
+import { FileUploader } from "../components/FileUploader";
 import { useSession, signIn } from 'next-auth/react';
 import { BarLoader } from 'react-spinners';
-// Define a more specific User type based on expected data from API
-interface UserProfile {
-  id: string; // Assuming profiles have unique IDs
-  name: string;
-  headline: string;
-  skills: string[];
-  photoUrl?: string; // Optional
-  cvUrl?: string; // Optional
-  language?: string; // Optional
-  // Add other fields that might come from your API like email, summary etc.
-}
+import '../styles/globals.css';
+import { UserProfile } from "../types"; // Use consistent UserProfileType
+import { 
+  getUserProfile, 
+  getAllUsers, 
+  getMatches, 
+  createUserProfile, 
+  updateUserProfile, 
+  uploadPhoto, 
+  uploadCV 
+} from '../services/api'; // Import api functions
 
 export default function Home() {
   const { data: session, status } = useSession();
@@ -34,7 +34,7 @@ export default function Home() {
   const [allProfiles, setAllProfiles] = useState<UserProfile[]>([]);
   const [filters, setFilters] = useState({ name: "", skill: "", lang: "all" });
   const [aiPrompt, setAiPrompt] = useState("");
-  const [aiMatches, setAiMatches] = useState<string | null>(null); // Store AI match results
+  const [aiMatches, setAiMatches] = useState<UserProfile[] | null>(null); // Changed to UserProfile[]
 
   // Loading and error/success states
   const [isLoadingMyProfile, setIsLoadingMyProfile] = useState(true);
@@ -48,27 +48,29 @@ export default function Home() {
 
   // Fetch current user's profile
   const fetchMyProfile = async () => {
-    if (!session) { // Check if session exists
+    if (!session?.user?.email) { 
       setIsLoadingMyProfile(false);
+      setCurrentUserProfile(null); // Ensure profile is cleared if no session/email
       return;
     }
     setIsLoadingMyProfile(true);
     try {
-      const res = await fetch('/api/users/me'); // Use relative path for API endpoint
-      if (res.ok) {
-        const data: UserProfile = await res.json();
-        setCurrentUserProfile(data);
-        setEditName(data.name || '');
-        setEditHeadline(data.headline || '');
-        setEditSkills(data.skills?.join(', ') || '');
-        setEditLanguage(data.language || 'en');
-      } else {
-        console.error('Failed to fetch user profile:', res.statusText);
-        // If profile doesn't exist (e.g. 404), allow creation
-        if(res.status === 404) setCurrentUserProfile(null);
-      }
-    } catch (error) {
+      const data = await getUserProfile(session.user.email); // Use api.ts
+      setCurrentUserProfile(data);
+      setEditName(data.name || '');
+      setEditHeadline(data.headline || '');
+      setEditSkills(data.skills?.join(', ') || '');
+      setEditLanguage(data.language || 'en');
+    } catch (error: any) {
       console.error('Error fetching user profile:', error);
+      if (error.message && error.message.toLowerCase().includes('not found')) {
+        setCurrentUserProfile(null); // Profile doesn't exist, allow creation
+        // Pre-fill name from session if available (e.g. from social login or if JWT has it)
+        if (session.user.name) setEditName(session.user.name);
+      } else {
+        // Handle other errors, maybe set an error state to display to user
+        setUpdateError('Failed to load your profile. Please try again.');
+      }
     } finally {
       setIsLoadingMyProfile(false);
     }
@@ -78,16 +80,15 @@ export default function Home() {
   const fetchAllProfiles = async () => {
     setIsLoadingAllProfiles(true);
     try {
-      // Corrected API endpoint to relative path
-      const res = await fetch("/api/users");
-      if (res.ok) {
-        const data: UserProfile[] = await res.json();
-        setAllProfiles(data);
-      } else {
-         console.error('Failed to fetch all profiles:', res.statusText);
-      }
-    } catch (error) {
+      const data = await getAllUsers(); // Use api.ts
+      // Filter out current user's profile from allProfiles list if it's present
+      const filtered = session?.user?.email 
+        ? data.filter(p => p.email !== session.user.email) 
+        : data;
+      setAllProfiles(filtered);
+    } catch (error: any) {
       console.error('Error fetching all profiles:', error);
+      // Optionally set an error state for displaying this error
     } finally {
       setIsLoadingAllProfiles(false);
     }
@@ -109,43 +110,61 @@ export default function Home() {
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session) return;
+    if (!session?.user?.email) {
+      setUpdateError("User session not found. Please log in again.");
+      return;
+    }
 
     setIsUpdatingProfile(true);
     setUpdateError(null);
     setUpdateSuccess(null);
 
-    const formData = new FormData();
-    formData.append('name', editName);
-    formData.append('headline', editHeadline);
-    formData.append('skills', editSkills); // Server should handle splitting this
-    formData.append('language', editLanguage);
-    if (editPhoto) formData.append('photo', editPhoto);
-    if (editCv) formData.append('cv', editCv);
+    let uploadedPhotoUrl = currentUserProfile?.photoUrl || '';
+    let uploadedCvUrl = currentUserProfile?.cvUrl || '';
 
     try {
-      // Use PUT for update, or POST if creating for the first time (backend needs to handle this)
-      const method = currentUserProfile ? 'PUT' : 'POST';
-      const res = await fetch('/api/users/me', { method, body: formData });
-
-      if (res.ok) {
-        const updatedProfile: UserProfile = await res.json();
-        setCurrentUserProfile(updatedProfile);
-        setEditName(updatedProfile.name || '');
-        setEditHeadline(updatedProfile.headline || '');
-        setEditSkills(updatedProfile.skills?.join(', ') || '');
-        setEditLanguage(updatedProfile.language || 'en');
-        setEditPhoto(null);
-        setEditCv(null);
-        setUpdateSuccess(currentUserProfile ? 'Profile updated successfully!' : 'Profile created successfully!');
-        fetchAllProfiles(); // Refresh all profiles list as own profile might be new/updated
-      } else {
-        const errorData = await res.json();
-        setUpdateError(errorData.message || `Failed to ${currentUserProfile ? 'update' : 'create'} profile.`);
+      if (editPhoto) {
+        const photoRes = await uploadPhoto(editPhoto);
+        uploadedPhotoUrl = photoRes.url;
       }
-    } catch (error) {
+      if (editCv) {
+        const cvRes = await uploadCV(editCv);
+        uploadedCvUrl = cvRes.url;
+      }
+
+      const profileData: UserProfile = {
+        name: editName,
+        email: session.user.email, // Critical: use email from session
+        headline: editHeadline,
+        skills: editSkills.split(',').map(s => s.trim()).filter(s => s),
+        experience: currentUserProfile?.experience || "", // Preserve if not edited, or add form fields
+        summary: currentUserProfile?.summary || "", // Preserve if not edited, or add form fields
+        photoUrl: uploadedPhotoUrl,
+        cvUrl: uploadedCvUrl,
+        language: editLanguage,
+        role: currentUserProfile?.role || 'user',
+      };
+
+      let updatedOrCreatedProfile: UserProfile;
+      if (currentUserProfile && currentUserProfile.email) { // Check currentUserProfile.email for existing profile
+        updatedOrCreatedProfile = await updateUserProfile(session.user.email, profileData);
+      } else {
+        updatedOrCreatedProfile = await createUserProfile(profileData);
+      }
+
+      setCurrentUserProfile(updatedOrCreatedProfile);
+      setEditName(updatedOrCreatedProfile.name || '');
+      setEditHeadline(updatedOrCreatedProfile.headline || '');
+      setEditSkills(updatedOrCreatedProfile.skills?.join(', ') || '');
+      setEditLanguage(updatedOrCreatedProfile.language || 'en');
+      setEditPhoto(null);
+      setEditCv(null);
+      setUpdateSuccess(currentUserProfile ? 'Profile updated successfully!' : 'Profile created successfully!');
+      // No need to call fetchAllProfiles() here as it filters out the current user anyway.
+      // If own profile update should reflect in "Other profiles" (e.g. if admin views all), then call it.
+    } catch (error: any) {
       console.error(`Error ${currentUserProfile ? 'updating' : 'creating'} profile:`, error);
-      setUpdateError(`An unexpected error occurred. Please try again.`);
+      setUpdateError(error.message || `An unexpected error occurred. Please try again.`);
     } finally {
       setIsUpdatingProfile(false);
     }
@@ -161,22 +180,17 @@ export default function Home() {
     setAiMatches(null);
     setMatchError(null);
     try {
-      // Corrected API endpoint to relative path
-      const res = await fetch("/api/match", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: aiPrompt }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAiMatches(data.matches || "No specific matches found based on your prompt.");
+      const matchedProfiles = await getMatches(aiPrompt); // Use api.ts
+      if (matchedProfiles.length > 0) {
+        setAiMatches(matchedProfiles);
       } else {
-        const errorData = await res.json();
-        setMatchError(errorData.message || "AI matching failed. Please try again.");
+        setAiMatches([]); 
+        setMatchError("No profiles found matching your criteria."); 
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error during AI match:', error);
-      setMatchError("An unexpected error occurred during AI matching.");
+      setMatchError(error.message || "An unexpected error occurred during AI matching.");
+      setAiMatches(null);
     } finally {
       setIsMatching(false);
     }
@@ -184,8 +198,8 @@ export default function Home() {
 
   // Memoized filtered list of profiles (excluding current user's profile from "Other Profiles")
   const filteredProfiles = useMemo(() => {
-    return allProfiles
-      .filter(p => p.id !== currentUserProfile?.id) // Exclude current user
+    return allProfiles // allProfiles is already filtered to exclude current user in fetchAllProfiles
+      // .filter(p => p.email !== currentUserProfile?.email) // No longer needed here
       .filter(
         (u) =>
           (filters.lang === "all" || u.language === filters.lang) &&
@@ -337,11 +351,18 @@ export default function Home() {
                 )}
               </button>
               {matchError && <p className="text-sm text-error mt-2">{matchError}</p>}
-              {aiMatches && (
-                <div className="mt-6 p-4 bg-gray-50 border border-border-color rounded-md">
-                  <h3 className="text-lg font-semibold text-text-primary mb-2">Matching Results:</h3>
-                  <pre className="whitespace-pre-wrap text-sm text-text-secondary">{aiMatches}</pre>
+              {aiMatches && aiMatches.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-xl font-semibold text-text-primary mb-4">Matching Results:</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {aiMatches.map((profile) => (
+                      <ProfileCard key={profile.id || profile.email} {...profile} /> // Use email as key if id is not guaranteed
+                    ))}
+                  </div>
                 </div>
+              )}
+              {aiMatches && aiMatches.length === 0 && !matchError && (
+                 <p className="text-text-secondary italic mt-4">No specific profiles matched your prompt.</p>
               )}
             </div>
           </section>
@@ -387,7 +408,7 @@ export default function Home() {
             ) : filteredProfiles.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {filteredProfiles.map((userProfile) => (
-                  <ProfileCard key={userProfile.id} {...userProfile} />
+                  <ProfileCard key={userProfile.email} {...userProfile} /> // Key by email
                 ))}
               </div>
             ) : (

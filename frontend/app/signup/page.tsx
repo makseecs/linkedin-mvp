@@ -5,6 +5,7 @@ import { signIn, useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { BarLoader } from 'react-spinners'
+import { registerUser, UserCreate } from '../../services/api'; // Import registerUser
 
 export default function SignupPage() {
   const router = useRouter()
@@ -39,40 +40,36 @@ export default function SignupPage() {
 
     setIsLoading(true)
     try {
-      // This will call the POST /api/users endpoint from the backend
-      const res = await fetch('/api/users', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-          // isAdmin: false, // Default to not admin, backend should enforce this too
-        }),
-      })
+      // Step 1: Register user directly using api.ts service
+      const registrationData: UserCreate = { email, password };
+      // The 'name' field is not part of UserCreate for the /auth/register backend endpoint.
+      // The Python backend's /auth/register only takes email and password.
+      // The user's name will be part of their profile, created/updated after login.
+      await registerUser(registrationData); 
 
-      if (res.ok) {
-        // Optionally, sign in the user automatically after successful registration
-        const signInResult = await signIn('credentials', {
-          redirect: false,
-          email,
-          password,
-        })
-        if (signInResult?.ok) {
-          router.push('/profile') // Redirect to profile page
-        } else {
-           // If auto-login fails, redirect to login page with a success message or let them login manually
-          router.push('/login?message=SignupSuccessful')
-        }
+      // Step 2: Attempt to sign in the user
+      const signInResult = await signIn('credentials', {
+        redirect: false, // Don't redirect automatically, handle it manually
+        email,
+        password,
+      });
+
+      if (signInResult?.ok) {
+        // If sign-in is successful, NextAuth session is established.
+        // Redirect to profile page. If profile doesn't exist, profile page will show creation form.
+        // The 'name' collected here can be passed to profile page or profile page can ask for it again.
+        // For now, let's assume profile page will handle initial name input if needed.
+        router.push('/profile?message=SignupSuccessful&name=' + encodeURIComponent(name));
       } else {
-        const data = await res.json().catch(() => ({ message: 'An unknown error occurred during signup.' }))
-        setError(data.message || 'Failed to create account. The email might already be in use or input is invalid.')
+        // Sign-in failed after registration.
+        setError(signInResult?.error || 'Registration successful, but auto-login failed. Please try logging in.');
+        // Redirect to login page, as registration was successful.
+        router.push('/login?message=SignupSuccessfulPleaseLogin');
       }
-    } catch (err) {
-      console.error('Signup error:', err)
-      setError('An unexpected error occurred. Please try again.')
+    } catch (err: any) {
+      console.error('Signup error:', err);
+      // err.message from api.ts should be descriptive (e.g., from backend response)
+      setError(err.message || 'Failed to create account. The email might already be in use or input is invalid.');
     } finally {
       setIsLoading(false)
     }
