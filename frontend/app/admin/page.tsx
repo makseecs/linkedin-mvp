@@ -1,27 +1,15 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { useSession, signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
-import { BarLoader } from 'react-spinners' // For loading indication
-
-interface User {
-  id: string // Assuming 'id' is the unique identifier
-  name: string
-  email: string
-  headline?: string
-  skills?: string[]
-  language?: string
-  isAdmin?: boolean
-  createdAt?: string
-  updatedAt?: string
-  photoUrl?: string
-  // cvUrl is also available on User model in backend, can be added if needed for admin view
-}
+import { useEffect, useState } from 'react';
+import { useSession, signIn } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { BarLoader } from 'react-spinners'; 
+import { UserProfile } from '../../types'; 
+import { getAllUsers, deleteUser, updateUserProfile } from '../../services/api'; // Import api functions
 
 export default function AdminPage() {
-  const { data: session, status } = useSession()
-  const router = useRouter()
-  const [users, setUsers] = useState<User[]>([])
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const [users, setUsers] = useState<UserProfile[]>([]); 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -37,21 +25,17 @@ export default function AdminPage() {
   }
 
   const fetchUsers = async () => {
-    setIsLoading(true)
-    setError(null)
+    setIsLoading(true);
+    setError(null);
     try {
-      const res = await fetch('/api/users')
-      if (res.ok) {
-        const data = await res.json()
-        setUsers(data)
-      } else {
-        const errorData = await res.json().catch(() => ({}))
-        setError(errorData.message || 'Failed to fetch users.')
-        console.error('Failed to fetch users:', res.statusText)
-      }
-    } catch (err) {
-      console.error('Error fetching users:', err)
-      setError('An unexpected error occurred while fetching users.')
+      const data = await getAllUsers(); // Use api.ts service
+      // The UserProfile should have 'email' as a non-optional field.
+      // If 'id' is used in the table key, ensure it's consistently populated or use email.
+      // For now, assuming 'email' is the primary identifier for actions.
+      setUsers(data.map(u => ({ ...u, id: u.email }))); // Ensure 'id' field for key if used, map it from email
+    } catch (err: any) {
+      console.error('Error fetching users:', err);
+      setError(err.message || 'An unexpected error occurred while fetching users.');
     } finally {
       setIsLoading(false)
     }
@@ -61,15 +45,15 @@ export default function AdminPage() {
     if (status === 'loading') return;
 
     if (!session) {
-      signIn(); // Redirect to login
+      signIn(); // Redirect to login if not authenticated
       return;
     }
 
-    // Check admin status from session.user (ensure your session callback in [...nextauth].ts adds isAdmin)
-    if (!(session.user as any)?.isAdmin) {
+    // Check admin status from session.user
+    if (!session.user?.isAdmin) { // Now uses augmented type
       setError('Access Denied: You do not have administrative privileges.');
-      setIsLoading(false);
-      router.push('/unauthorized'); // Redirect non-admins to unauthorized page
+      setIsLoading(false); // Stop loading as we're denying access
+      router.push('/unauthorized'); // Redirect non-admins
       return;
     }
 
@@ -78,63 +62,44 @@ export default function AdminPage() {
   }, [session, status, router]);
 
 
-  const handleDeleteUser = async (userId: string) => {
+  const handleDeleteUser = async (userEmail: string) => { // Changed param to userEmail
     if (!window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
       return;
     }
-    setIsSubmittingAction(userId);
+    setIsSubmittingAction(userEmail); // Track by email
     setActionError(null);
     setActionSuccess(null);
     try {
-      // Note: Backend API must be implemented to handle DELETE /api/users/{userId}
-      // And it should be protected for admin access only.
-      const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
-      if (res.ok) {
-        setActionSuccess(`User ${userId} deleted successfully.`);
-        setUsers(prevUsers => prevUsers.filter(user => user.id !== userId)); // Update UI
-      } else {
-        const errorData = await res.json().catch(() => ({}));
-        setActionError(errorData.message || `Failed to delete user ${userId}.`);
-      }
-    } catch (err) {
-      console.error(`Error deleting user ${userId}:`, err);
-      setActionError(`An unexpected error occurred while deleting user ${userId}.`);
+      await deleteUser(userEmail); // Use api.ts service
+      setActionSuccess(`User ${userEmail} deleted successfully.`);
+      setUsers(prevUsers => prevUsers.filter(user => user.email !== userEmail)); // Update UI based on email
+    } catch (err: any) {
+      console.error(`Error deleting user ${userEmail}:`, err);
+      setActionError(err.message || `An unexpected error occurred while deleting user ${userEmail}.`);
     } finally {
       setIsSubmittingAction(null);
     }
   };
 
-  // Placeholder for toggling admin status - requires backend API
-  const handleToggleAdmin = async (userId: string, currentIsAdmin: boolean | undefined) => {
-    if (!window.confirm(`Are you sure you want to ${currentIsAdmin ? 'revoke admin rights from' : 'grant admin rights to'} this user?`)) {
+  const handleToggleAdmin = async (userEmail: string, currentRole: string | undefined) => { // Changed param to userEmail and currentRole
+    const newRole = currentRole === 'admin' ? 'user' : 'admin';
+    if (!window.confirm(`Are you sure you want to change role for ${userEmail} to ${newRole}?`)) {
         return;
     }
-    setIsSubmittingAction(userId);
+    setIsSubmittingAction(userEmail); // Track by email
     setActionError(null);
     setActionSuccess(null);
     try {
-        // Needs backend: PUT /api/users/{userId}/toggle-admin for example
-        // const res = await fetch(`/api/users/${userId}/admin`, {
-        //     method: 'PUT',
-        //     headers: {'Content-Type': 'application/json'},
-        //     body: JSON.stringify({ isAdmin: !currentIsAdmin })
-        // });
-        // Fake delay and success for now
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        // if (res.ok) {
-        //     setActionSuccess(`User ${userId} admin status updated.`);
-        //     fetchUsers(); // Re-fetch to update list
-        // } else {
-        //     const errorData = await res.json().catch(() => ({}));
-        //     setActionError(errorData.message || `Failed to update admin status for user ${userId}.`);
-        // }
-        setActionSuccess(`Mock: User ${userId} admin status would be ${!currentIsAdmin}. Re-fetch to see actual change if API existed.`);
-        // To reflect change immediately if API was real:
-        // setUsers(prevUsers => prevUsers.map(u => u.id === userId ? {...u, isAdmin: !currentIsAdmin} : u));
-
-    } catch (err) {
-        console.error(`Error toggling admin for user ${userId}:`, err);
-        setActionError(`An unexpected error occurred.`);
+        const updatedUserResponse = await updateUserProfile(userEmail, { role: newRole }); // Use api.ts
+        
+        setActionSuccess(`User ${updatedUserResponse.name || userEmail} role updated to ${newRole}.`);
+        // Update the user in the local state
+        setUsers(prevUsers => 
+            prevUsers.map(u => (u.email === userEmail ? { ...u, role: newRole, isAdmin: newRole === 'admin' } : u))
+        );
+    } catch (err: any) {
+        console.error(`Error toggling admin for user ${userEmail}:`, err);
+        setActionError(err.message || `An unexpected error occurred while toggling admin status.`);
     } finally {
         setIsSubmittingAction(null);
     }
@@ -205,8 +170,11 @@ export default function AdminPage() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-border-color">
-                {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50 transition-colors">
+                {users.map((user) => {
+                  const isCurrentUser = session?.user?.email === user.email;
+                  const currentRoleIsAdmin = user.role === 'admin';
+                  return (
+                  <tr key={user.email} className="hover:bg-gray-50 transition-colors"> {/* Key by email */}
                     <td className="px-4 py-3 whitespace-nowrap">
                       <img
                         className="h-10 w-10 rounded-full object-cover border border-border-color"
@@ -221,43 +189,43 @@ export default function AdminPage() {
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-text-secondary">{user.language?.toUpperCase() || '-'}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm">
                       <button
-                        onClick={() => handleToggleAdmin(user.id, user.isAdmin)}
-                        disabled={isSubmittingAction === user.id || session.user?.email === user.email} // Prevent self-admin toggle
-                        title={session.user?.email === user.email ? "Cannot change own admin status" : (user.isAdmin ? "Click to Revoke Admin" : "Click to Make Admin")}
+                        onClick={() => user.email && handleToggleAdmin(user.email, user.role)} // Only call if email is defined
+                        disabled={isSubmittingAction === user.email || isCurrentUser}
+                        title={isCurrentUser ? "Cannot change own admin status" : (currentRoleIsAdmin ? "Click to Revoke Admin" : "Click to Make Admin")}
                         className={`px-2 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full cursor-pointer
-                          ${ user.isAdmin ? 'bg-green-100 text-green-800 hover:bg-green-200' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}
-                          ${session.user?.email === user.email ? 'opacity-50 cursor-not-allowed' : ''}
-                          ${isSubmittingAction === user.id ? 'opacity-50 cursor-wait' : ''}
+                          ${ currentRoleIsAdmin ? 'bg-green-100 text-green-800 hover:bg-green-200' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}
+                          ${isCurrentUser ? 'opacity-50 cursor-not-allowed' : ''}
+                          ${isSubmittingAction === user.email ? 'opacity-50 cursor-wait' : ''}
                         `}>
-                        {user.isAdmin ? 'Admin' : 'User'}
+                        {user.role === 'admin' ? 'Admin' : 'User'}
                       </button>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-text-secondary">{formatDate(user.createdAt)}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
                       <button
-                        onClick={() => router.push(`/profile/${user.id}`)} // Assuming a dynamic profile view page
+                        onClick={() => router.push(`/profile/${user.email}`)} // Link to profile by email
                         className="text-primary hover:text-secondary mr-3 text-xs"
                         title={`View ${user.name}'s profile`}
-                        disabled // TODO: Create view/edit page for individual users by admin
+                        // disabled // TODO: Create view/edit page for individual users by admin
                         >
-                        View/Edit (TODO)
+                        View Profile
                       </button>
                       <button
-                        onClick={() => handleDeleteUser(user.id)}
-                        className={`text-error hover:text-red-700 text-xs ${session.user?.email === user.email ? 'opacity-50 cursor-not-allowed' : ''} ${isSubmittingAction === user.id ? 'opacity-50 cursor-wait' : ''}`}
-                        disabled={isSubmittingAction === user.id || session.user?.email === user.email} // Prevent self-deletion
-                        title={session.user?.email === user.email ? "Cannot delete own account" : `Delete ${user.name}`}
+                        onClick={() => user.email && handleDeleteUser(user.email)} // Pass email only if defined
+                        className={`text-error hover:text-red-700 text-xs ${isCurrentUser ? 'opacity-50 cursor-not-allowed' : ''} ${isSubmittingAction === user.email ? 'opacity-50 cursor-wait' : ''}`}
+                        disabled={isSubmittingAction === user.email || isCurrentUser}
+                        title={isCurrentUser ? "Cannot delete own account" : `Delete ${user.name}`}
                         >
-                        {isSubmittingAction === user.id ? 'Deleting...' : 'Delete'}
+                        {isSubmittingAction === user.email ? 'Deleting...' : 'Delete'}
                       </button>
                     </td>
                   </tr>
-                ))}
+                )})}
               </tbody>
             </table>
           </div>
         )}
       </section>
     </div>
-  )
+  );
 }

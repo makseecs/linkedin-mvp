@@ -24,6 +24,7 @@ def seed_users(n=10000):
     for _ in range(n):
         user = {
             "name": fake.name(),
+            "email": fake.email(),
             "headline": fake.job(),
             "skills": random.sample(skills_pool, k=random.randint(3, 6)),
             "experience": fake.paragraph(nb_sentences=3),

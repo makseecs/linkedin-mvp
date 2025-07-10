@@ -9,6 +9,9 @@
   },
   "dependencies": {
     "@tailwindcss/forms": "^0.5.10",
+        "@types/formidable": "^3.4.5",
+    "formidable": "^3.5.4",
+
     "autoprefixer": "^10.4.15",
     "next": "14.1.0",
     "next-auth": "^4.24.4",
