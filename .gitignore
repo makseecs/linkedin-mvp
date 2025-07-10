@@ -1,0 +1,56 @@
+# === PYTHON BACKEND ===
+# Bytecode / virtualenv / cache
+__pycache__/
+*.py[cod]
+*.egg
+*.egg-info/
+*.log
+*.sqlite3
+.env
+.venv/
+venv/
+env/
+
+# Pip environment
+pip-log.txt
+
+# FastAPI uploads
+backend/uploads/
+
+# Dotenv & secrets
+backend/.env
+
+# === NODE/FRONTEND ===
+node_modules/
+.next/
+dist/
+.env.local
+.env.*.local
+.env.development.local
+.env.production.local
+frontend/.env
+frontend/.env.*
+
+# Next.js build
+out/
+vercel/
+
+# === SYSTEM/EDITOR FILES ===
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*.bak
+*.tmp
+
+# === LOGS & TEST ===
+*.log
+logs/
+coverage/
+coverage.xml
+*.cover
+test-results/
+
+# === IDEs ===
+.idea/
+*.iml
