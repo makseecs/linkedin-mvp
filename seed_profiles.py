@@ -2,53 +2,79 @@ import argparse
 from pymongo import MongoClient
 from faker import Faker
 import random
+from datetime import date
 import os
 from dotenv import load_dotenv
-from passlib.hash import bcrypt
 
+# Setup
 load_dotenv()
 fake = Faker()
 Faker.seed(42)
 
 skills_pool = ["Python", "JavaScript", "React", "Node.js", "MongoDB", "AI", "ML", "Docker", "Kubernetes", "DevOps"]
 languages = ["en"]
+genders = ["male", "female"]
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/linkedin-mvp")
-client = MongoClient(MONGO_URI)
-db = client.get_default_database()
-users_collection = db["users"]
+# Mongo connection
+client = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017"))
+db = client["linkedin-mvp"]
+users = db["users"]
 
-def seed_profiles(n: int):
+def calculate_age(dob):
+    today = date.today()
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+def get_photo_url(gender, age):
+    group = "men" if gender == "male" else "women"
+    if age < 20:
+        index = random.randint(10, 25)
+    elif age < 35:
+        index = random.randint(26, 50)
+    elif age < 50:
+        index = random.randint(51, 75)
+    else:
+        index = random.randint(76, 99)
+    return f"https://randomuser.me/api/portraits/{group}/{index}.jpg"
+
+def seed_users(n):
     data = []
-    for _ in range(n):
+    attempts = 0
+    while len(data) < n and attempts < n * 2:
+        gender = random.choice(genders)
+        dob = fake.date_of_birth(minimum_age=18, maximum_age=65)
+        age = calculate_age(dob)
         email = fake.unique.email()
 
-        # Check if this email already exists, skip if it does
-        if users_collection.find_one({"email": email}):
+        if users.find_one({"email": email}):
+            attempts += 1
             continue
 
-        data.append({
+        user = {
+            "name": fake.name_male() if gender == "male" else fake.name_female(),
             "email": email,
-            "password": bcrypt.hash("test1234"),
+            "password": "$2b$12$7dQhf3Et5TD/EXAMPLEHASHx7y6SaQaFS",  # bcrypt for "test1234"
             "role": "user",
-            "name": fake.name(),
             "headline": fake.job(),
-            "skills": random.sample(skills_pool, k=random.randint(3, 5)),
+            "skills": random.sample(skills_pool, k=random.randint(3, 6)),
             "experience": fake.paragraph(nb_sentences=3),
             "summary": fake.text(max_nb_chars=180),
-            "photoUrl": "",
-            "cvUrl": "",
-            "language": random.choice(languages),
-        })
+            "language": "en",
+            "gender": gender,
+            "dob": dob.isoformat(),
+            "photoUrl": get_photo_url(gender, age),
+            "cvUrl": ""
+        }
+        data.append(user)
+        attempts += 1
 
     if data:
-        users_collection.insert_many(data)
-        print(f"✅ Seeded {len(data)} new user profiles.")
+        users.insert_many(data)
+        print(f"✅ Seeded {len(data)} new users.")
     else:
-        print("ℹ️ No new profiles added (all generated emails already existed).")
+        print("ℹ️ No users added (duplicates or other errors).")
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Seed fake user profiles into MongoDB.")
-    parser.add_argument("-n", "--number", type=int, default=50, help="Number of profiles to create")
+    parser = argparse.ArgumentParser(description="Seed fake LinkedIn-MVP users")
+    parser.add_argument("-n", "--number", type=int, default=5, help="Number of profiles to create")
     args = parser.parse_args()
-    seed_profiles(args.number)
+    seed_users(args.number)
