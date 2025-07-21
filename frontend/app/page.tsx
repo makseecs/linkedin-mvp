@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import ProfileCard from "../components/ProfileCard";
 import { useSession, signIn } from "next-auth/react";
-import { getToken } from "next-auth/jwt";
+//import { getToken } from "next-auth/jwt";
 import { BarLoader } from "react-spinners";
 import "../styles/globals.css";
 import { UserProfile } from "../types";
@@ -46,20 +46,29 @@ export default function Home() {
     }
   }, [status, session]);
 
-  const handleAiChat = async (prompt: string): Promise<string> => {
-    setChatMessages((prev) => [...prev, { sender: "user", text: prompt }]);
+  const handleAiChat = async (
+    messagesForSend: { sender: string; text: string }[]
+  ): Promise<string> => {
+    setChatMessages(messagesForSend);
     try {
-      const token = await getToken({ req: undefined, raw: true }); // undefined because it's client-side
-      console.log("Sending prompt:", prompt);
+      //const token = await getToken({ req: undefined, raw: true }); // undefined because it's client-side
+      console.log("Sending messages:", messagesForSend);
       console.log("Session:", session);
+
+      const token = session?.accessToken;
+      if (!token) {
+        const failMsg = "You must be signed in to use AI chat.";
+        setChatMessages((prev) => [...prev, { sender: "bot", text: failMsg }]);
+        return failMsg;
+      }
 
       const res = await fetch("http://localhost:8000/match/ai-chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          //Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ messages: messagesForSend }),
       });
 
       const data = await res.json();

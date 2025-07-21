@@ -10,7 +10,7 @@ interface Message {
 export default function ChatBox({
   onSend,
 }: {
-  onSend: (msg: string) => Promise<string>;
+  onSend: (messages: Message[]) => Promise<string>;
 }) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -23,12 +23,12 @@ export default function ChatBox({
   const handleSend = async () => {
     if (!input.trim()) return;
 
-    const userMessage = { sender: "user", text: input };
-    setMessages((prev) => [...prev, userMessage]);
-
+    const userMessage: Message = { sender: "user", text: input };
+    const updated: Message[] = [...messages, userMessage];
+    setMessages(updated);
     setInput("");
 
-    const botReply = await onSend(input);
+    const botReply = await onSend(updated);
     setMessages((prev) => [...prev, { sender: "bot", text: botReply }]);
   };
 

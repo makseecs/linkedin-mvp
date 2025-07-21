@@ -5,38 +5,54 @@ import requests
 openai.api_key = os.getenv("OPENAI_API_KEY")
 MODEL_PROVIDER = os.getenv("MODEL_PROVIDER", "llama").lower()  # openai or llama
 
-def get_ai_response(prompt: str, users: list):
-    user_data = "\n".join([
-        f"Name: {u['name']}, Summary: {u['summary']}, Skills: {', '.join(u.get('skills', []))}"
-        for u in users
-    ])
-    full_prompt = f"Given the following profiles:\n{user_data}\n\nQuery: '{prompt}'\nRespond conversationally:"
 
-    if MODEL_PROVIDER == "llama":
-        return get_llama_response(full_prompt)
-    else:
-        return get_openai_response(full_prompt)
-
-def get_openai_response(prompt: str):
-    try:
-        response = openai.ChatCompletion.create(
-            model="gpt-4",
-            messages=[{"role": "user", "content": prompt}]
+def build_system_prompt(users: list) -> str:
+    """Create a system prompt describing available user profiles."""
+    lines = []
+    for u in users:
+        skills = ", ".join(u.get("skills", []))
+        location = u.get("location", "Unknown")
+        headline = u.get("headline", "")
+        lines.append(
+            f"Name: {u['name']}; Profession: {headline}; Skills: {skills}; Location: {location}; Summary: {u.get('summary', '')}"
         )
+    joined = "\n".join(lines)
+    return (
+        "You are a helpful assistant that matches service requests with professional profiles. "
+        "Ask clarifying questions if the request lacks sufficient detail. Once the requirements are clear, list the matching professionals by name."\
+        "\nAvailable profiles:\n" + joined
+    )
+
+
+def get_ai_response(messages: list[dict], users: list):
+    system_prompt = build_system_prompt(users)
+    if MODEL_PROVIDER == "llama":
+        return _get_llama_response(system_prompt, messages)
+    else:
+        return _get_openai_response(system_prompt, messages)
+
+def _get_openai_response(system_prompt: str, messages: list[dict]):
+    try:
+        chat_messages = [{"role": "system", "content": system_prompt}]
+        for m in messages:
+            role = "assistant" if m["sender"] == "bot" else "user"
+            chat_messages.append({"role": role, "content": m["text"]})
+        response = openai.ChatCompletion.create(model="gpt-4", messages=chat_messages)
         return {"response": response.choices[0].message.content.strip()}
     except Exception as e:
         return {"error": str(e)}
 
 
-def get_llama_response(prompt: str):
+def _get_llama_response(system_prompt: str, messages: list[dict]):
     try:
         llama_endpoint = os.getenv("LLAMA_API_URL")
         llama_model = os.getenv("LLAMA_MODEL", "llama3.1:latest")
-        payload = {
-            "model": llama_model,
-            "prompt": prompt,
-            "stream": False
-        }
+        conversation_lines = []
+        for m in messages:
+            prefix = "Assistant" if m["sender"] == "bot" else "User"
+            conversation_lines.append(f"{prefix}: {m['text']}")
+        prompt = system_prompt + "\n" + "\n".join(conversation_lines) + "\nAssistant:"
+        payload = {"model": llama_model, "prompt": prompt, "stream": False}
         res = requests.post(llama_endpoint, json=payload)
         res.raise_for_status()
         return {"response": res.json().get("response", "").strip()}

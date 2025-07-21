@@ -11,7 +11,20 @@ load_dotenv()
 fake = Faker()
 Faker.seed(42)
 
-skills_pool = ["Python", "JavaScript", "React", "Node.js", "MongoDB", "AI", "ML", "Docker", "Kubernetes", "DevOps"]
+#skills_pool = ["Python", "JavaScript", "React", "Node.js", "MongoDB", "AI", "ML", "Docker", "Kubernetes", "DevOps"]
+skills_pool = [
+    "Python",
+    "JavaScript",
+    "React",
+    "Node.js",
+    "MongoDB",
+    "AI",
+    "ML",
+    "Docker",
+    "Kubernetes",
+    "DevOps",
+]
+locations = ["Dubai", "Abu Dhabi", "Sharjah"]
 languages = ["en"]
 genders = ["male", "female"]
 
@@ -62,10 +75,64 @@ def seed_users(n):
             "gender": gender,
             "dob": dob.isoformat(),
             "photoUrl": get_photo_url(gender, age),
-            "cvUrl": ""
-        }
+            "cvUrl": "",
+            "location": random.choice(locations),       
+         }
         data.append(user)
         attempts += 1
+
+   # Add specific car repair professionals for testing
+    car_profiles = [
+        {
+            "name": "Ahmed Mechanic",
+            "email": "ahmed.mechanic@example.com",
+            "password": "$2b$12$7dQhf3Et5TD/EXAMPLEHASHx7y6SaQaFS",
+            "role": "user",
+            "headline": "Auto Mechanic",
+            "skills": ["mechanic", "engine repair", "diagnostics"],
+            "experience": "Experienced auto mechanic specializing in accident repairs.",
+            "summary": "Expert in engine and body repairs after collisions.",
+            "language": "en",
+            "gender": "male",
+            "dob": fake.date_of_birth(minimum_age=25, maximum_age=45).isoformat(),
+            "photoUrl": get_photo_url("male", 30),
+            "cvUrl": "",
+            "location": "Dubai",
+        },
+        {
+            "name": "Sara Denter",
+            "email": "sara.denter@example.com",
+            "password": "$2b$12$7dQhf3Et5TD/EXAMPLEHASHx7y6SaQaFS",
+            "role": "user",
+            "headline": "Auto Body Denter",
+            "skills": ["denting", "frame alignment", "welding"],
+            "experience": "Skilled in removing dents and restoring vehicle bodies.",
+            "summary": "Provides denting services for all car types.",
+            "language": "en",
+            "gender": "female",
+            "dob": fake.date_of_birth(minimum_age=25, maximum_age=40).isoformat(),
+            "photoUrl": get_photo_url("female", 28),
+            "cvUrl": "",
+            "location": "Dubai",
+        },
+        {
+            "name": "Omar Painter",
+            "email": "omar.painter@example.com",
+            "password": "$2b$12$7dQhf3Et5TD/EXAMPLEHASHx7y6SaQaFS",
+            "role": "user",
+            "headline": "Auto Painter",
+            "skills": ["painting", "color matching", "spray booth"],
+            "experience": "Professional car painter with high quality finishes.",
+            "summary": "Specializes in accident repaint jobs and custom colors.",
+            "language": "en",
+            "gender": "male",
+            "dob": fake.date_of_birth(minimum_age=30, maximum_age=50).isoformat(),
+            "photoUrl": get_photo_url("male", 35),
+            "cvUrl": "",
+            "location": "Dubai",
+        },
+    ]
+    data.extend(car_profiles)
 
     if data:
         users.insert_many(data)
