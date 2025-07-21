@@ -24,12 +24,29 @@ def build_system_prompt(users: list) -> str:
     )
 
 
-def get_ai_response(messages: list[dict], users: list):
+def _normalize_messages(messages: list) -> list[dict]:
+    """Convert ChatMessage models or dicts to plain dictionaries."""
+    normalized = []
+    for m in messages:
+        if isinstance(m, dict):
+            sender = m.get("sender")
+            text = m.get("text")
+        else:
+            sender = getattr(m, "sender", None)
+            text = getattr(m, "text", None)
+        if sender is not None and text is not None:
+            normalized.append({"sender": sender, "text": text})
+    return normalized
+
+
+def get_ai_response(messages: list, users: list):
+    """Return a response from the configured AI provider."""
+    normalized = _normalize_messages(messages)    
     system_prompt = build_system_prompt(users)
     if MODEL_PROVIDER == "llama":
-        return _get_llama_response(system_prompt, messages)
+        return _get_llama_response(system_prompt, normalized)
     else:
-        return _get_openai_response(system_prompt, messages)
+        return _get_openai_response(system_prompt, normalized)
 
 def _get_openai_response(system_prompt: str, messages: list[dict]):
     try:

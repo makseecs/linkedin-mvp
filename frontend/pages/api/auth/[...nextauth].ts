@@ -65,11 +65,12 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user }) {
       // First login
       if (user) {
-        token.accessToken = user.accessToken;
-        token.id = user.id;
-        token.email = user.email;
-        token.role = user.role;
-        token.isAdmin = user.isAdmin;
+        const u = user as any;
+        token.accessToken = u.accessToken as string;
+        token.id = u.id as string;
+        token.email = u.email as string;
+        token.role = u.role as string;
+        token.isAdmin = u.isAdmin as boolean;
 
         // Enrich token with profile name if not present
         if (user.accessToken && user.id && !token.name) {
@@ -95,12 +96,13 @@ export const authOptions: AuthOptions = {
 
     async session({ session, token }) {
       session.accessToken = token.accessToken;
-      session.user.id = token.id;
-      session.user.name = token.name;
-      session.user.email = token.email;
-      session.user.role = token.role;
-      session.user.isAdmin = token.isAdmin;
-      session.user.picture = token.picture;
+      const u = session.user as any;
+      u.id = token.id;
+      u.name = token.name;
+      u.email = token.email;
+      u.role = token.role;
+      u.isAdmin = token.isAdmin;
+      u.picture = token.picture;
       return session;
     },
   },
