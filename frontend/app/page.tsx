@@ -3,39 +3,26 @@
 import { useEffect, useState, useMemo } from "react";
 import ProfileCard from "../components/ProfileCard";
 import { useSession, signIn } from "next-auth/react";
+import { getToken } from "next-auth/jwt";
 import { BarLoader } from "react-spinners";
 import "../styles/globals.css";
 import { UserProfile } from "../types";
-import { getUserProfile, getAllUsers, getMatches } from "../services/api";
+import { getUserProfile, getAllUsers } from "../services/api";
+import ChatBox from "../components/ChatBox";
 
 export default function Home() {
   const { data: session, status } = useSession();
-
   const [currentUserProfile, setCurrentUserProfile] =
     useState<UserProfile | null>(null);
   const [allProfiles, setAllProfiles] = useState<UserProfile[]>([]);
   const [filters, setFilters] = useState({ name: "", skill: "", lang: "all" });
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [aiMatches, setAiMatches] = useState<UserProfile[] | null>(null);
   const [isLoadingMyProfile, setIsLoadingMyProfile] = useState(true);
   const [isLoadingAllProfiles, setIsLoadingAllProfiles] = useState(true);
-  const [isMatching, setIsMatching] = useState(false);
-  const [matchError, setMatchError] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<
+    { sender: string; text: string }[]
+  >([]);
 
   useEffect(() => {
-    // const fetchMyProfile = async () => {
-    //   if (!session?.user?.email) return;
-    //   try {
-    //     setIsLoadingMyProfile(true);
-    //     const data = await getUserProfile(session.user.email);
-    //     setCurrentUserProfile(data);
-    //   } catch {
-    //     setCurrentUserProfile(null);
-    //   } finally {
-    //     setIsLoadingMyProfile(false);
-    //   }
-    // };
-
     const fetchAllProfiles = async () => {
       try {
         setIsLoadingAllProfiles(true);
@@ -52,7 +39,6 @@ export default function Home() {
     };
 
     if (status === "authenticated") {
-      //fetchMyProfile();
       fetchAllProfiles();
     } else if (status === "unauthenticated") {
       setIsLoadingMyProfile(false);
@@ -60,20 +46,34 @@ export default function Home() {
     }
   }, [status, session]);
 
-  const handleAiMatch = async () => {
-    if (!aiPrompt.trim()) return;
+  const handleAiChat = async (prompt: string): Promise<string> => {
+    setChatMessages((prev) => [...prev, { sender: "user", text: prompt }]);
     try {
-      setIsMatching(true);
-      setAiMatches(null);
-      setMatchError(null);
-      const matches = await getMatches(aiPrompt);
-      setAiMatches(matches);
-      if (!matches.length)
-        setMatchError("No profiles found matching your criteria.");
-    } catch (error: any) {
-      setMatchError(error.message || "Matching failed.");
-    } finally {
-      setIsMatching(false);
+      const token = await getToken({ req: undefined, raw: true }); // undefined because it's client-side
+      console.log("Sending prompt:", prompt);
+      console.log("Session:", session);
+
+      const res = await fetch("http://localhost:8000/match/ai-chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          //Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ prompt }),
+      });
+
+      const data = await res.json();
+      const reply = data.response || data.error || "No response.";
+
+      console.log("Raw AI chat response:", data);
+
+      setChatMessages((prev) => [...prev, { sender: "bot", text: reply }]);
+      return reply;
+    } catch (err) {
+      console.error("AI chat error:", err);
+      const failMsg = "Failed to get a response.";
+      setChatMessages((prev) => [...prev, { sender: "bot", text: failMsg }]);
+      return failMsg;
     }
   };
 
@@ -125,37 +125,11 @@ export default function Home() {
           </section>
         )}
 
-        <section className="card">
+        <section id="ai-chat-section" className="card">
           <h2 className="text-3xl font-bold text-primary mb-6">
-            AI-Powered Matching
+            AI Chat Matching
           </h2>
-          <div className="space-y-4">
-            <textarea
-              id="aiPrompt"
-              className="input w-full h-24"
-              placeholder="Describe ideal candidate or needs..."
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              disabled={isMatching}
-            />
-            <button
-              className="btn-primary"
-              onClick={handleAiMatch}
-              disabled={isMatching || !aiPrompt.trim()}
-            >
-              {isMatching ? "Finding Matches..." : "Find Best Matches"}
-            </button>
-            {matchError && (
-              <p className="text-sm text-error mt-2">{matchError}</p>
-            )}
-            {aiMatches?.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                {aiMatches.map((profile) => (
-                  <ProfileCard key={profile.email} {...profile} />
-                ))}
-              </div>
-            )}
-          </div>
+          <ChatBox onSend={handleAiChat} />
         </section>
       </div>
 
